@@ -1,0 +1,71 @@
+#!/bin/zsh
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")" && pwd)"
+APP_NAME="iTermHere.app"
+SOURCE_APP="$ROOT/dist/$APP_NAME"
+INSTALL_DIR="${HOME}/Applications"
+DEST_APP="$INSTALL_DIR/$APP_NAME"
+EXPECTED_DEST="${HOME}/Applications/iTermHere.app"
+OLD_APP_NAME="OpeniTermHere.app"
+OLD_DEST_APP="$INSTALL_DIR/$OLD_APP_NAME"
+EXPECTED_OLD_DEST="${HOME}/Applications/OpeniTermHere.app"
+
+if [[ "$DEST_APP" != "$EXPECTED_DEST" ]]; then
+  echo "Unexpected install path, aborted: $DEST_APP" >&2
+  exit 1
+fi
+
+if [[ "$OLD_DEST_APP" != "$EXPECTED_OLD_DEST" ]]; then
+  echo "Unexpected old install path, aborted: $OLD_DEST_APP" >&2
+  exit 1
+fi
+
+if [[ ! -d "$SOURCE_APP" || -L "$SOURCE_APP" ]]; then
+  echo "Exported app not found: $SOURCE_APP" >&2
+  echo "Run ./build first" >&2
+  exit 1
+fi
+
+mkdir -p "$INSTALL_DIR"
+
+if pgrep -xq "iTermHere"; then
+  echo "Quitting running iTermHere"
+  osascript -e 'tell application "iTermHere" to quit' >/dev/null 2>&1 || true
+  sleep 0.5
+fi
+
+if pgrep -xq "OpeniTermHere"; then
+  echo "Quitting running OpeniTermHere"
+  osascript -e 'tell application "OpeniTermHere" to quit' >/dev/null 2>&1 || true
+  sleep 0.5
+fi
+
+if [[ -e "$DEST_APP" ]]; then
+  if [[ -d "$DEST_APP" && ! -L "$DEST_APP" ]]; then
+    echo "Found installed app, removing: $DEST_APP"
+    rm -rf -- "$DEST_APP"
+  else
+    echo "Install target exists and is not an app directory, aborted: $DEST_APP" >&2
+    exit 1
+  fi
+else
+  echo "No installed app found: $DEST_APP"
+fi
+
+echo "Installing the latest exported app"
+ditto "$SOURCE_APP" "$DEST_APP"
+
+if [[ -e "$OLD_DEST_APP" ]]; then
+  if [[ -d "$OLD_DEST_APP" && ! -L "$OLD_DEST_APP" ]]; then
+    echo "Removing old-named app: $OLD_DEST_APP"
+    rm -rf -- "$OLD_DEST_APP"
+  else
+    echo "Old install target exists and is not an app directory, aborted: $OLD_DEST_APP" >&2
+    exit 1
+  fi
+fi
+
+echo "Installed: $DEST_APP"
+
+open "$INSTALL_DIR"
