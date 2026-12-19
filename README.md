@@ -1,10 +1,84 @@
-# iTermHere
+<p align="center">
+  <img src="Resources/AppIcon.png" alt="iTermHere icon" width="160">
+</p>
 
-[中文](README.zh.md)
+<h1 align="center">iTermHere</h1>
 
-Open iTerm in the current Finder folder. It is meant to live on the Finder toolbar, so one click takes you to the current directory.
+<p align="center">
+  A Finder toolbar button for macOS: click it to open iTerm in the matching folder.
+</p>
 
-If no Finder window is open, the Desktop folder is used.
+<p align="center">
+  <img src="https://img.shields.io/badge/macOS-blue" alt="macOS">
+  <img src="https://img.shields.io/badge/iTerm2-blue" alt="iTerm2">
+  <img src="https://img.shields.io/badge/AppleScript-brightgreen" alt="AppleScript">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-personal%20use-lightgrey" alt="Personal-use license"></a>
+</p>
+
+<p align="center">
+  <b>English</b> · <a href="README.zh-CN.md">简体中文</a>
+</p>
+
+---
+
+## Why
+
+- **Simple and focused.** iTermHere does one job: open iTerm from Finder and jump to the matching directory.
+- **No extra extensions.** It is a regular app. Drag it onto the Finder toolbar and use it.
+- **Short source, visible behavior.** The app logic lives in a short AppleScript file, so you can read exactly what it does.
+
+## Features
+
+Open iTerm from Finder and jump to the matching directory. It is meant to live on the Finder toolbar, so one click takes you there.
+
+- If nothing is selected, iTerm opens in the current Finder window folder.
+- If a folder is selected, iTerm opens in that folder.
+- If a file is selected, iTerm opens in the folder that contains the file.
+- If an `.app` is selected, iTerm opens inside that app bundle.
+- If multiple items are selected and they resolve to the same directory, iTerm opens there; otherwise it falls back to the current window folder.
+- Aliases and symbolic links are followed to their targets first, then handled as a folder or file.
+- If no Finder window is open, or the window is a view without a real folder such as Recents, Search, or Tags, and there is no usable selection, the Desktop folder is used.
+
+## How it works
+
+```mermaid
+flowchart TD
+    clickNode[Click iTermHere] --> readSel[Read Finder selection]
+    readSel --> hasSel{Any items selected?}
+    hasSel -- no --> fallback[Fallback folder]
+    hasSel -- yes --> resolveEach[Resolve each selected item]
+    resolveEach --> followAlias[Follow aliases up to 20 times]
+    followAlias --> aliasOk{Alias resolved?}
+    aliasOk -- no --> fallback
+    aliasOk -- yes --> realpathNode[Resolve with realpath]
+    realpathNode --> pathOk{Path resolved?}
+    pathOk -- no --> fallback
+    pathOk -- yes --> isDir{Directory?}
+    isDir -- yes --> useDir[Use that directory]
+    isDir -- no --> useParent[Use parent directory]
+    useDir --> sameDir{All items resolve to the same directory?}
+    useParent --> sameDir
+    sameDir -- no --> fallback
+    sameDir -- yes --> targetDir[Use that directory]
+    fallback --> hasWin{Front Finder window has a real folder?}
+    hasWin -- yes --> winDir[Use window folder]
+    hasWin -- no --> deskDir[Use Desktop]
+    winDir --> targetDir
+    deskDir --> targetDir
+    targetDir --> itermRunning{iTerm already running?}
+    itermRunning -- yes --> newWin[Create a new window]
+    itermRunning -- no --> waitStart[Wait for startup window]
+    waitStart --> appeared{Window appeared?}
+    appeared -- yes --> reuseWin[Reuse startup window]
+    appeared -- no --> newWin
+    newWin --> waitSess[Wait for session]
+    reuseWin --> waitSess
+    waitSess --> cdQuoted["Write cd with quoted path"]
+    cdQuoted --> activateEnd[Activate iTerm]
+```
+
+- The resolved path is written to iTerm with `quoted form`, so spaces and special characters stay intact.
+- If any selected item cannot be resolved, or the items resolve to different directories, the script falls back to the front Finder window folder when that window has a real folder; otherwise it uses the Desktop.
 
 ## Requirements
 
@@ -47,7 +121,7 @@ This installs the latest build to `~/Applications/iTermHere.app`.
 2. Open any Finder window
 3. Choose **View > Customize Toolbar…**
 4. Drag `~/Applications/iTermHere.app` onto the toolbar
-5. Click iTermHere in the toolbar to open iTerm in the current folder
+5. Click iTermHere in the toolbar to open iTerm in the selected item or current folder
 
 On first launch, macOS may ask for permission to control Finder and iTerm. Allow both.
 
@@ -63,8 +137,8 @@ On first launch, macOS may ask for permission to control Finder and iTerm. Allow
 ├── build                    # Build script
 ├── install                  # Install to ~/Applications
 ├── VERSION                  # Current version
-├── README.md                # Chinese README
-├── README.en.md             # English README
+├── README.md                # English README
+├── README.zh-CN.md          # Chinese README
 └── LICENSE                  # License
 ```
 

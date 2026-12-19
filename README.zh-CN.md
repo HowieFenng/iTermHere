@@ -1,0 +1,154 @@
+<p align="center">
+  <img src="Resources/AppIcon.png" alt="iTermHere 图标" width="160">
+</p>
+
+<h1 align="center">iTermHere</h1>
+
+<p align="center">
+  放在 Finder 工具栏上的 macOS 小按钮：点一下，就在对应文件夹打开 iTerm。
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/macOS-blue" alt="macOS">
+  <img src="https://img.shields.io/badge/iTerm2-blue" alt="iTerm2">
+  <img src="https://img.shields.io/badge/AppleScript-brightgreen" alt="AppleScript">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-personal%20use-lightgrey" alt="个人使用许可"></a>
+</p>
+
+<p align="center">
+  <a href="README.md">English</a> · <b>简体中文</b>
+</p>
+
+---
+
+## Why
+
+- **简单直接。** iTermHere 只做一件事：从 Finder 打开 iTerm，并进入对应目录。
+- **不依赖额外扩展。** 它是普通 App，拖到 Finder 工具栏即可使用。
+- **源码短，行为可见。** 应用逻辑集中在一份很短的 AppleScript 里，可以直接读出它做什么。
+
+## 功能
+
+在 Finder 中打开 iTerm，并定位到对应目录。适合放到 Finder 工具栏里，点一下就能进入。
+
+- 未选中任何项目时，进入当前 Finder 窗口的文件夹。
+- 选中文件夹时，进入该文件夹。
+- 选中文件时，进入该文件所在的文件夹。
+- 选中 `.app` 时，进入该应用包内部。
+- 同时选中多项时，如果它们解析到同一目录，就进入该目录；否则回退到当前窗口文件夹。
+- 别名和符号链接会先跟随到目标，再按上面的文件夹或文件规则处理。
+- 如果当前没有打开的 Finder 窗口，或窗口是「最近使用」、搜索、标签等没有真实目录的视图，并且没有可用的选中项，会使用桌面文件夹。
+
+## 工作原理
+
+```mermaid
+flowchart TD
+    clickNode[点击 iTermHere] --> readSel[读取 Finder 选中项]
+    readSel --> hasSel{有选中项?}
+    hasSel -- 否 --> fallback[回退目录]
+    hasSel -- 是 --> resolveEach[逐项解析选中项]
+    resolveEach --> followAlias[最多跟随 20 层别名]
+    followAlias --> aliasOk{别名已解析?}
+    aliasOk -- 否 --> fallback
+    aliasOk -- 是 --> realpathNode[用 realpath 解析]
+    realpathNode --> pathOk{路径已解析?}
+    pathOk -- 否 --> fallback
+    pathOk -- 是 --> isDir{是目录?}
+    isDir -- 是 --> useDir[使用该目录]
+    isDir -- 否 --> useParent[使用父目录]
+    useDir --> sameDir{全部落到同一目录?}
+    useParent --> sameDir
+    sameDir -- 否 --> fallback
+    sameDir -- 是 --> targetDir[使用该目录]
+    fallback --> hasWin{前台 Finder 窗口有真实目录?}
+    hasWin -- 是 --> winDir[使用窗口目录]
+    hasWin -- 否 --> deskDir[使用桌面]
+    winDir --> targetDir
+    deskDir --> targetDir
+    targetDir --> itermRunning{iTerm 已在运行?}
+    itermRunning -- 是 --> newWin[新建窗口]
+    itermRunning -- 否 --> waitStart[等待启动窗口]
+    waitStart --> appeared{窗口已出现?}
+    appeared -- 是 --> reuseWin[复用启动窗口]
+    appeared -- 否 --> newWin
+    newWin --> waitSess[等待 session]
+    reuseWin --> waitSess
+    waitSess --> cdQuoted["写入带 quoted form 的 cd"]
+    cdQuoted --> activateEnd[激活 iTerm]
+```
+
+- 解析出的路径会用 `quoted form` 写入 iTerm，因此空格和特殊字符能保持原样。
+- 任一选中项无法解析，或多项落到不同目录时，脚本会回退：前台 Finder 窗口有真实目录时用该窗口目录，否则使用桌面。
+
+## 环境要求
+
+- macOS
+- [iTerm2](https://iterm2.com/)
+- 构建时需要系统自带的 `osacompile`、`iconutil`、`swift`
+
+## 构建
+
+```bash
+./build
+```
+
+默认会在当前版本号上增加修订号，例如 `1.0.7` 变为 `1.0.8`。也可以指定版本：
+
+```bash
+./build --version 1.1.0
+```
+
+构建结果位于 `dist/iTermHere.app`。
+
+`./build` 会：
+
+1. 生成 App 图标
+2. 编译 `iTermHere.applescript`
+3. 写入版本号、Bundle ID 和图标
+4. 使用本地临时签名（`codesign --sign -`）
+
+## 安装
+
+```bash
+./install
+```
+
+会把最新构建的 App 安装到 `~/Applications/iTermHere.app`。
+
+## 放到 Finder 工具栏
+
+1. 先完成 `./build` 和 `./install`
+2. 打开任意 Finder 窗口
+3. 选择 **显示 > 自定工具栏…**
+4. 把 `~/Applications/iTermHere.app` 拖到工具栏
+5. 点击工具栏中的 iTermHere，即可按当前选中项或当前文件夹打开 iTerm
+
+第一次运行时，macOS 可能会询问是否允许控制 Finder 和 iTerm，需要选择允许。
+
+## 项目结构
+
+```text
+.
+├── iTermHere.applescript    # App 源码
+├── Resources/
+│   ├── render_icon.swift    # 图标绘制脚本
+│   ├── AppIcon.png          # 1024 预览图
+│   └── AppIcon.icns         # App 图标
+├── build                    # 构建脚本
+├── install                  # 安装到 ~/Applications
+├── VERSION                  # 当前版本号
+├── README.md                # 英文说明
+├── README.zh-CN.md          # 中文说明
+└── LICENSE                  # 许可协议
+```
+
+## 给其他开发者
+
+- Bundle ID 是 `com.itermhere.app`，这是 App 标识，不是签名证书。
+- 本地构建使用临时签名，不需要原作者的 Apple 开发者账号。
+- 如果要修改后作为自己的 App 分发，请改成你自己的 Bundle ID，避免和本项目冲突。
+- 分发或修改本项目时，必须遵守 [LICENSE](LICENSE)。
+
+## 许可
+
+本项目允许免费学习和个人使用，不允许用于开发商业产品或提供收费服务。详见 [LICENSE](LICENSE)。
