@@ -100,8 +100,8 @@ else
   NEXT_VERSION="$(bump_patch "$CURRENT_VERSION")"
 fi
 
-if [[ -n "$CURRENT_VERSION" ]] && ! version_gt "$NEXT_VERSION" "$CURRENT_VERSION"; then
-  echo "Version can only move forward: current is $CURRENT_VERSION, new version is $NEXT_VERSION" >&2
+if [[ -n "$CURRENT_VERSION" ]] && version_gt "$CURRENT_VERSION" "$NEXT_VERSION"; then
+  echo "Version cannot move backward: current is $CURRENT_VERSION, new version is $NEXT_VERSION" >&2
   exit 1
 fi
 
