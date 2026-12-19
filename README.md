@@ -9,8 +9,9 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/macOS-blue" alt="macOS">
-  <img src="https://img.shields.io/badge/iTerm2-blue" alt="iTerm2">
+  <img src="https://img.shields.io/badge/version-1.0.12-blue" alt="Version 1.0.12">
+  <img src="https://img.shields.io/badge/macOS-13%2B-blue" alt="macOS 13+">
+  <img src="https://img.shields.io/badge/iTerm2-3%2B-blue" alt="iTerm2 3+">
   <img src="https://img.shields.io/badge/AppleScript-brightgreen" alt="AppleScript">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-personal%20use-lightgrey" alt="Personal-use license"></a>
 </p>
@@ -82,9 +83,10 @@ flowchart TD
 
 ## Requirements
 
-- macOS
-- [iTerm2](https://iterm2.com/)
-- Building uses the system tools `osacompile`, `iconutil`, and `swift`
+- macOS 13+
+- [iTerm2](https://iterm2.com/) 3+
+- Building uses the system tool `osacompile`
+- Regenerating the icon with the Swift script also needs `swift`, `iconutil`, and Xcode Command Line Tools
 
 ## Build
 
@@ -102,10 +104,21 @@ The built app is written to `dist/iTermHere.app`.
 
 `./build` will:
 
-1. Generate the app icon
-2. Compile `iTermHere.applescript`
-3. Write the version, bundle ID, and icon
-4. Apply a local ad-hoc signature (`codesign --sign -`)
+1. Compile `iTermHere.applescript`
+2. Write the version, bundle ID, and the committed `Resources/AppIcon.icns`
+3. Apply a local ad-hoc signature (`codesign --sign -`)
+
+`./build` uses the existing `Resources/AppIcon.icns` and does not run the Swift icon script.
+
+To change only the app icon, replace `Resources/AppIcon.icns` with another macOS `.icns` file, then run `./build`. You do not need to replace `Resources/AppIcon.png`. That PNG is only the README preview, so it can stay unchanged.
+
+To create the icon with this repository's Swift script:
+
+1. Edit `Resources/render_icon.swift`
+2. Run `./updateicon`
+3. Run `./build`
+
+`./updateicon` calls `Resources/render_icon.swift`, writes `Resources/AppIcon.icns`, and also updates `Resources/AppIcon.png`.
 
 ## Install
 
@@ -131,10 +144,11 @@ On first launch, macOS may ask for permission to control Finder and iTerm. Allow
 .
 ├── iTermHere.applescript    # App source
 ├── Resources/
-│   ├── render_icon.swift    # Icon drawing script
+│   ├── render_icon.swift    # Local script for drawing app icons
 │   ├── AppIcon.png          # 1024 preview
 │   └── AppIcon.icns         # App icon
 ├── build                    # Build script
+├── updateicon               # Regenerate icons from render_icon.swift
 ├── install                  # Install to ~/Applications
 ├── VERSION                  # Current version
 ├── README.md                # English README

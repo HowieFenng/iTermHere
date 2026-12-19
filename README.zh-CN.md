@@ -9,8 +9,9 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/macOS-blue" alt="macOS">
-  <img src="https://img.shields.io/badge/iTerm2-blue" alt="iTerm2">
+  <img src="https://img.shields.io/badge/version-1.0.12-blue" alt="版本 1.0.12">
+  <img src="https://img.shields.io/badge/macOS-13%2B-blue" alt="macOS 13+">
+  <img src="https://img.shields.io/badge/iTerm2-3%2B-blue" alt="iTerm2 3+">
   <img src="https://img.shields.io/badge/AppleScript-brightgreen" alt="AppleScript">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-personal%20use-lightgrey" alt="个人使用许可"></a>
 </p>
@@ -82,9 +83,10 @@ flowchart TD
 
 ## 环境要求
 
-- macOS
-- [iTerm2](https://iterm2.com/)
-- 构建时需要系统自带的 `osacompile`、`iconutil`、`swift`
+- macOS 13+
+- [iTerm2](https://iterm2.com/) 3+
+- 构建时需要系统自带的 `osacompile`
+- 使用 Swift 脚本重新生成图标时，还需要 `swift`、`iconutil` 和 Xcode Command Line Tools
 
 ## 构建
 
@@ -102,10 +104,21 @@ flowchart TD
 
 `./build` 会：
 
-1. 生成 App 图标
-2. 编译 `iTermHere.applescript`
-3. 写入版本号、Bundle ID 和图标
-4. 使用本地临时签名（`codesign --sign -`）
+1. 编译 `iTermHere.applescript`
+2. 写入版本号、Bundle ID，以及已提交的 `Resources/AppIcon.icns`
+3. 使用本地临时签名（`codesign --sign -`）
+
+`./build` 使用现成的 `Resources/AppIcon.icns`，不会运行 Swift 图标脚本。
+
+如果只更换 App 图标，替换 `Resources/AppIcon.icns` 为另一个 macOS `.icns` 文件，然后运行 `./build`。不需要替换 `Resources/AppIcon.png`。这张 PNG 只用于 README 预览，可以保持原样。
+
+如果要用本仓库的 Swift 脚本制作图标：
+
+1. 编辑 `Resources/render_icon.swift`
+2. 运行 `./updateicon`
+3. 运行 `./build`
+
+`./updateicon` 会调用 `Resources/render_icon.swift`，写出 `Resources/AppIcon.icns`，并同时更新 `Resources/AppIcon.png`。
 
 ## 安装
 
@@ -131,10 +144,11 @@ flowchart TD
 .
 ├── iTermHere.applescript    # App 源码
 ├── Resources/
-│   ├── render_icon.swift    # 图标绘制脚本
+│   ├── render_icon.swift    # 开发时绘制 App 图标的脚本
 │   ├── AppIcon.png          # 1024 预览图
 │   └── AppIcon.icns         # App 图标
 ├── build                    # 构建脚本
+├── updateicon               # 用 render_icon.swift 重新生成图标
 ├── install                  # 安装到 ~/Applications
 ├── VERSION                  # 当前版本号
 ├── README.md                # 英文说明

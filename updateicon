@@ -1,0 +1,37 @@
+#!/bin/zsh
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")" && pwd)"
+ICON_RENDERER="$ROOT/Resources/render_icon.swift"
+ICONSET="$ROOT/Resources/AppIcon.iconset"
+ICON_ICNS="$ROOT/Resources/AppIcon.icns"
+
+cleanup_iconset() {
+  rm -rf -- "$ICONSET"
+}
+
+trap cleanup_iconset EXIT
+
+if [[ ! -f "$ICON_RENDERER" ]]; then
+  echo "Icon renderer not found: $ICON_RENDERER" >&2
+  exit 1
+fi
+
+if ! command -v swift >/dev/null 2>&1; then
+  echo "swift not found. Install Xcode Command Line Tools to regenerate icons." >&2
+  exit 1
+fi
+
+if ! command -v iconutil >/dev/null 2>&1; then
+  echo "iconutil not found." >&2
+  exit 1
+fi
+
+echo "Generating app icon"
+swift "$ICON_RENDERER" "$ROOT"
+iconutil -c icns "$ICONSET" -o "$ICON_ICNS"
+cleanup_iconset
+trap - EXIT
+
+echo "Updated: $ICON_ICNS"
+echo "Updated: $ROOT/Resources/AppIcon.png"
