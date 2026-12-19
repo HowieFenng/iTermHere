@@ -1,0 +1,126 @@
+iTermHere License
+
+Copyright (c) 2026 iTermHere authors
+
+This license is provided in English and Chinese. If the two versions conflict, the English version controls.
+
+--------------------------------------------------------------------
+English
+--------------------------------------------------------------------
+
+1. Purpose
+
+This license allows people to study the iTermHere source code and to use
+the software for personal, non-commercial purposes. It does not allow
+commercial use.
+
+2. Definitions
+
+"Software" means the iTermHere source code, build scripts, documentation,
+icons, and any copies or modified versions of them.
+
+"Personal use" means use by an individual for that individual's own
+private purposes, without charging others and without using the Software
+in a business, product, or paid service.
+
+"Commercial use" includes, without limitation:
+- selling, renting, licensing, or otherwise transferring the Software for
+  a fee;
+- including the Software, in original or modified form, in a commercial
+  product;
+- using the Software to develop a commercial product;
+- using the Software to provide a paid service, including paid support,
+  hosting, customization, or consulting based on the Software;
+- using the Software in a company, organization, or other entity for
+  business operations, unless that use is solely personal use by an
+  individual.
+
+3. Permissions
+
+Subject to this license, you may:
+- read and study the Software;
+- copy the Software for learning or personal use;
+- modify the Software for learning or personal use;
+- share unmodified or modified copies of the Software, but only for
+  learning or personal use, and only if you keep this license and the
+  copyright notice with every copy.
+
+4. Restrictions
+
+You may not:
+- use the Software for commercial use;
+- develop a commercial product with the Software;
+- provide a paid service with the Software;
+- remove or alter the copyright notice or this license.
+
+Any use not expressly permitted by this license is reserved by the
+copyright holders.
+
+5. No warranty
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS
+OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, AND NONINFRINGEMENT.
+IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES, OR OTHER LIABILITY ARISING FROM THE SOFTWARE OR THE USE
+OF THE SOFTWARE.
+
+6. Termination
+
+This license ends automatically if you violate it. Copies you received
+from others remain under this license if they stay in compliance.
+
+--------------------------------------------------------------------
+中文
+--------------------------------------------------------------------
+
+1. 目的
+
+本许可允许他人学习 iTermHere 源码，并将本软件用于个人、非商业用途。
+不允许商业使用。
+
+2. 定义
+
+“本软件”指 iTermHere 的源码、构建脚本、文档、图标，以及它们的复制件
+或修改版本。
+
+“个人使用”指个人为自己的私人目的使用，不向他人收费，也不把本软件用于
+企业、产品或收费服务。
+
+“商业使用”包括但不限于：
+- 出售、出租、再许可本软件，或以其他方式有偿转让本软件；
+- 将本软件的原始版本或修改版本纳入商业产品；
+- 使用本软件开发商业产品；
+- 使用本软件提供收费服务，包括基于本软件的有偿支持、托管、定制或咨询；
+- 在公司、组织或其他实体中将本软件用于业务经营，除非该使用仅属于个人
+  的个人使用。
+
+3. 允许的行为
+
+在遵守本许可的前提下，你可以：
+- 阅读和学习本软件；
+- 为学习或个人使用而复制本软件；
+- 为学习或个人使用而修改本软件；
+- 分享本软件的原始版本或修改版本，但仅限于学习或个人使用，并且每一份
+  复制件都必须保留本许可和版权声明。
+
+4. 限制
+
+你不可以：
+- 将本软件用于商业使用；
+- 使用本软件开发商业产品；
+- 使用本软件提供收费服务；
+- 删除或更改版权声明或本许可。
+
+本许可未明确允许的权利，均由版权人保留。
+
+5. 无担保
+
+本软件按“现状”提供，不附带任何明示或默示担保，包括但不限于适销性、
+特定用途适用性和非侵权保证。作者或版权人在任何情况下都不对因本软件或
+使用本软件而产生的索赔、损害或其他责任负责。
+
+6. 终止
+
+如果你违反本许可，许可自动终止。你从他人处获得的复制件，只要继续遵守
+本许可，仍然受本许可约束。
