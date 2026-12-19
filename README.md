@@ -43,39 +43,60 @@ Open iTerm from Finder and jump to the matching directory. It is meant to live o
 ## How it works
 
 ```mermaid
-flowchart TD
-    clickNode[Click iTermHere] --> readSel[Read Finder selection]
-    readSel --> hasSel{Any items selected?}
-    hasSel -- no --> fallback[Fallback folder]
-    hasSel -- yes --> resolveEach[Resolve each selected item]
-    resolveEach --> followAlias[Follow aliases up to 20 times]
-    followAlias --> aliasOk{Alias resolved?}
-    aliasOk -- no --> fallback
-    aliasOk -- yes --> realpathNode[Resolve with realpath]
-    realpathNode --> pathOk{Path resolved?}
-    pathOk -- no --> fallback
-    pathOk -- yes --> isDir{Directory?}
-    isDir -- yes --> useDir[Use that directory]
-    isDir -- no --> useParent[Use parent directory]
-    useDir --> sameDir{All items resolve to the same directory?}
-    useParent --> sameDir
-    sameDir -- no --> fallback
-    sameDir -- yes --> targetDir[Use that directory]
-    fallback --> hasWin{Front Finder window has a real folder?}
-    hasWin -- yes --> winDir[Use window folder]
-    hasWin -- no --> deskDir[Use Desktop]
-    winDir --> targetDir
-    deskDir --> targetDir
-    targetDir --> itermRunning{iTerm already running?}
-    itermRunning -- yes --> newWin[Create a new window]
-    itermRunning -- no --> waitStart[Wait for startup window]
-    waitStart --> appeared{Window appeared?}
-    appeared -- yes --> reuseWin[Reuse startup window]
-    appeared -- no --> newWin
-    newWin --> waitSess[Wait for session]
-    reuseWin --> waitSess
-    waitSess --> cdQuoted["Write cd with quoted path"]
-    cdQuoted --> activateEnd[Activate iTerm]
+%%{init: {"themeVariables": {"fontSize": "13px"}, "flowchart": {"rankSpacing": 8, "nodeSpacing": 8, "diagramPadding": 0, "padding": 2}}}%%
+flowchart LR
+    subgraph resolve [Resolve folder]
+      direction TB
+      subgraph r1 [ ]
+        direction LR
+        clickNode[Click iTermHere] --> readSel["Read Finder<br/>selection"] --> hasSel{"Any items<br/>selected?"}
+      end
+      subgraph r2 [ ]
+        direction LR
+        resolveEach["Resolve each<br/>selected item"] --> followAlias["Follow aliases<br/>up to 20 times"] --> aliasOk{"Alias<br/>resolved?"}
+      end
+      subgraph r3 [ ]
+        direction LR
+        realpathNode["Resolve with<br/>realpath"] --> pathOk{"Path<br/>resolved?"} --> isDir{"Directory?"}
+      end
+      subgraph r4 [ ]
+        direction LR
+        isDir2{"Directory?"}
+        isDir2 -- yes --> useDir["Use that<br/>directory"]
+        isDir2 -- no --> useParent["Use parent<br/>directory"]
+        useDir --> sameDir{"Same<br/>directory?"}
+        useParent --> sameDir
+        sameDir -- no --> fallback["Fallback<br/>folder"]
+      end
+      r1 --> r2 --> r3 --> r4
+    end
+
+    subgraph open [Open iTerm]
+      direction TB
+      subgraph o1 [ ]
+        direction LR
+        targetDir["Target<br/>directory"] --> itermRunning{"iTerm already<br/>running?"}
+      end
+      subgraph o2 [ ]
+        direction LR
+        itermRunning2{"iTerm already<br/>running?"}
+        itermRunning2 -- yes --> newWin["Create a<br/>new window"]
+        itermRunning2 -- no --> waitStart["Wait for<br/>startup window"]
+      end
+      subgraph o3 [ ]
+        direction LR
+        waitStart2["Wait for<br/>startup window"] --> appeared{"Window<br/>appeared?"}
+        appeared -- yes --> reuseWin["Reuse startup<br/>window"]
+        appeared -- no --> newWin2["Create a<br/>new window"]
+      end
+      subgraph o4 [ ]
+        direction LR
+        waitSess["Wait for<br/>session"] --> cdQuoted["Write cd with<br/>quoted path"] --> activateEnd[Activate iTerm]
+      end
+      o1 --> o2 --> o3 --> o4
+    end
+
+    resolve --> open
 ```
 
 - The resolved path is written to iTerm with `quoted form`, so spaces and special characters stay intact.
@@ -120,6 +141,12 @@ To create the icon with this repository's Swift script:
 
 `./updateicon` calls `Resources/render_icon.swift`, writes `Resources/AppIcon.icns`, and also updates `Resources/AppIcon.png`.
 
+## Download
+
+Download `iTermHere.zip` from [GitHub Releases](https://github.com/HowieFenng/iTermHere/releases), then unzip it.
+
+The downloaded app uses a local ad-hoc signature and is not notarized. On first launch, macOS may block it. Right-click `iTermHere.app`, choose **Open**, then confirm. You can also allow it in **System Settings > Privacy & Security**.
+
 ## Install
 
 ```bash
@@ -130,13 +157,31 @@ This installs the latest build to `~/Applications/iTermHere.app`.
 
 ## Add to the Finder toolbar
 
-1. Run `./build` and `./install`
+1. Install the app with `./build` and `./install`, or unzip a GitHub Release download and copy `iTermHere.app` to `~/Applications`
 2. Open any Finder window
 3. Choose **View > Customize Toolbar…**
 4. Drag `~/Applications/iTermHere.app` onto the toolbar
 5. Click iTermHere in the toolbar to open iTerm in the selected item or current folder
 
 On first launch, macOS may ask for permission to control Finder and iTerm. Allow both.
+
+## Release
+
+Maintainers publish a GitHub Release with:
+
+```bash
+./release
+```
+
+`./release` rebuilds the current `VERSION`, packages `dist/iTermHere.zip`, generates notes from git commit subjects, and opens an editor so you can revise them. It then creates tag `v$VERSION` and uploads the zip as a GitHub Release asset. Release notes stay on the GitHub Release page.
+
+To preview the build, zip, and notes without creating a tag or Release:
+
+```bash
+./release --dry-run
+```
+
+Publishing requires [GitHub CLI](https://cli.github.com/) (`gh`) installed and authenticated with `gh auth login`. If `EDITOR` is unset, the notes editor defaults to `vi`.
 
 ## Project layout
 
@@ -150,6 +195,7 @@ On first launch, macOS may ask for permission to control Finder and iTerm. Allow
 ├── build                    # Build script
 ├── updateicon               # Regenerate icons from render_icon.swift
 ├── install                  # Install to ~/Applications
+├── release                  # Package and publish a GitHub Release
 ├── VERSION                  # Current version
 ├── README.md                # English README
 ├── README.zh-CN.md          # Chinese README

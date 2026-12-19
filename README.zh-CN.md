@@ -43,39 +43,60 @@
 ## 工作原理
 
 ```mermaid
-flowchart TD
-    clickNode[点击 iTermHere] --> readSel[读取 Finder 选中项]
-    readSel --> hasSel{有选中项?}
-    hasSel -- 否 --> fallback[回退目录]
-    hasSel -- 是 --> resolveEach[逐项解析选中项]
-    resolveEach --> followAlias[最多跟随 20 层别名]
-    followAlias --> aliasOk{别名已解析?}
-    aliasOk -- 否 --> fallback
-    aliasOk -- 是 --> realpathNode[用 realpath 解析]
-    realpathNode --> pathOk{路径已解析?}
-    pathOk -- 否 --> fallback
-    pathOk -- 是 --> isDir{是目录?}
-    isDir -- 是 --> useDir[使用该目录]
-    isDir -- 否 --> useParent[使用父目录]
-    useDir --> sameDir{全部落到同一目录?}
-    useParent --> sameDir
-    sameDir -- 否 --> fallback
-    sameDir -- 是 --> targetDir[使用该目录]
-    fallback --> hasWin{前台 Finder 窗口有真实目录?}
-    hasWin -- 是 --> winDir[使用窗口目录]
-    hasWin -- 否 --> deskDir[使用桌面]
-    winDir --> targetDir
-    deskDir --> targetDir
-    targetDir --> itermRunning{iTerm 已在运行?}
-    itermRunning -- 是 --> newWin[新建窗口]
-    itermRunning -- 否 --> waitStart[等待启动窗口]
-    waitStart --> appeared{窗口已出现?}
-    appeared -- 是 --> reuseWin[复用启动窗口]
-    appeared -- 否 --> newWin
-    newWin --> waitSess[等待 session]
-    reuseWin --> waitSess
-    waitSess --> cdQuoted["写入带 quoted form 的 cd"]
-    cdQuoted --> activateEnd[激活 iTerm]
+%%{init: {"themeVariables": {"fontSize": "13px"}, "flowchart": {"rankSpacing": 8, "nodeSpacing": 8, "diagramPadding": 0, "padding": 2}}}%%
+flowchart LR
+    subgraph resolve [解析目录]
+      direction TB
+      subgraph r1 [ ]
+        direction LR
+        clickNode[点击 iTermHere] --> readSel[读取 Finder 选中项] --> hasSel{"有选中项?"}
+      end
+      subgraph r2 [ ]
+        direction LR
+        resolveEach[逐项解析选中项] --> followAlias["最多跟随<br/>20 层别名"] --> aliasOk{"别名已解析?"}
+      end
+      subgraph r3 [ ]
+        direction LR
+        realpathNode["用 realpath<br/>解析"] --> pathOk{"路径已解析?"} --> isDir{"是目录?"}
+      end
+      subgraph r4 [ ]
+        direction LR
+        isDir2{"是目录?"}
+        isDir2 -- 是 --> useDir[使用该目录]
+        isDir2 -- 否 --> useParent[使用父目录]
+        useDir --> sameDir{"同一目录?"}
+        useParent --> sameDir
+        sameDir -- 否 --> fallback[回退目录]
+      end
+      r1 --> r2 --> r3 --> r4
+    end
+
+    subgraph open [打开 iTerm]
+      direction TB
+      subgraph o1 [ ]
+        direction LR
+        targetDir[目标目录] --> itermRunning{"iTerm<br/>已在运行?"}
+      end
+      subgraph o2 [ ]
+        direction LR
+        itermRunning2{"iTerm<br/>已在运行?"}
+        itermRunning2 -- 是 --> newWin[新建窗口]
+        itermRunning2 -- 否 --> waitStart[等待启动窗口]
+      end
+      subgraph o3 [ ]
+        direction LR
+        waitStart2[等待启动窗口] --> appeared{"窗口已出现?"}
+        appeared -- 是 --> reuseWin[复用启动窗口]
+        appeared -- 否 --> newWin2[新建窗口]
+      end
+      subgraph o4 [ ]
+        direction LR
+        waitSess[等待 session] --> cdQuoted["写入带 quoted form<br/>的 cd"] --> activateEnd[激活 iTerm]
+      end
+      o1 --> o2 --> o3 --> o4
+    end
+
+    resolve --> open
 ```
 
 - 解析出的路径会用 `quoted form` 写入 iTerm，因此空格和特殊字符能保持原样。
@@ -120,6 +141,12 @@ flowchart TD
 
 `./updateicon` 会调用 `Resources/render_icon.swift`，写出 `Resources/AppIcon.icns`，并同时更新 `Resources/AppIcon.png`。
 
+## 下载
+
+从 [GitHub Releases](https://github.com/HowieFenng/iTermHere/releases) 下载 `iTermHere.zip`，然后解压。
+
+下载的 App 使用本地临时签名，未经公证。第一次打开时，macOS 可能会拦截。请右键点击 `iTermHere.app`，选择 **打开**，然后确认。也可以在 **系统设置 > 隐私与安全性** 中允许打开。
+
 ## 安装
 
 ```bash
@@ -130,13 +157,31 @@ flowchart TD
 
 ## 放到 Finder 工具栏
 
-1. 先完成 `./build` 和 `./install`
+1. 用 `./build` 和 `./install` 安装，或解压 GitHub Release 下载包后把 `iTermHere.app` 复制到 `~/Applications`
 2. 打开任意 Finder 窗口
 3. 选择 **显示 > 自定工具栏…**
 4. 把 `~/Applications/iTermHere.app` 拖到工具栏
 5. 点击工具栏中的 iTermHere，即可按当前选中项或当前文件夹打开 iTerm
 
 第一次运行时，macOS 可能会询问是否允许控制 Finder 和 iTerm，需要选择允许。
+
+## 发布
+
+维护者可以用下面的命令发布 GitHub Release：
+
+```bash
+./release
+```
+
+`./release` 会按当前 `VERSION` 重新构建，打包 `dist/iTermHere.zip`，根据 git commit 标题生成说明，并打开编辑器供修改。然后创建 tag `v$VERSION`，把 zip 作为 GitHub Release 附件上传。发布说明只保留在 GitHub Release 页面。
+
+如果只想预览构建、zip 和说明，而不创建 tag 或 Release：
+
+```bash
+./release --dry-run
+```
+
+真正发布前需要安装 [GitHub CLI](https://cli.github.com/)（`gh`），并执行 `gh auth login` 完成登录。如果没有设置 `EDITOR`，说明编辑器默认使用 `vi`。
 
 ## 项目结构
 
@@ -150,6 +195,7 @@ flowchart TD
 ├── build                    # 构建脚本
 ├── updateicon               # 用 render_icon.swift 重新生成图标
 ├── install                  # 安装到 ~/Applications
+├── release                  # 打包并发布 GitHub Release
 ├── VERSION                  # 当前版本号
 ├── README.md                # 英文说明
 ├── README.zh-CN.md          # 中文说明
