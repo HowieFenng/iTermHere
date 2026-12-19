@@ -1,0 +1,213 @@
+#!/bin/zsh
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")" && pwd)"
+VERSION_FILE="$ROOT/VERSION"
+DIST_DIR="$ROOT/dist"
+APP="$DIST_DIR/iTermHere.app"
+ZIP="$DIST_DIR/iTermHere.zip"
+DRY_RUN=0
+NOTES_FILE=""
+
+usage() {
+  echo "Usage: ./release [--dry-run]"
+}
+
+cleanup() {
+  if [[ -n "$NOTES_FILE" && -f "$NOTES_FILE" ]]; then
+    rm -f -- "$NOTES_FILE"
+  fi
+}
+
+is_valid_version() {
+  [[ "$1" =~ '^[0-9]+\.[0-9]+\.[0-9]+$' ]]
+}
+
+plist_version() {
+  /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$1"
+}
+
+require_git_repo() {
+  if ! git -C "$ROOT" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+    echo "Not a git repository: $ROOT" >&2
+    exit 1
+  fi
+}
+
+generate_notes() {
+  local previous_tag=""
+  previous_tag="$(git -C "$ROOT" describe --tags --abbrev=0 --match 'v[0-9]*' 2>/dev/null || true)"
+
+  echo "Changes:"
+  echo
+  if [[ -n "$previous_tag" ]]; then
+    git -C "$ROOT" log --pretty=format:'- %s' "${previous_tag}..HEAD"
+  else
+    git -C "$ROOT" log --pretty=format:'- %s'
+  fi
+  echo
+}
+
+edit_notes() {
+  local editor_cmd editor_parts
+  editor_cmd="${GIT_EDITOR:-${VISUAL:-${EDITOR:-vi}}}"
+  editor_parts=(${=editor_cmd})
+
+  echo "Opening editor for release notes: $editor_cmd"
+  "${editor_parts[@]}" "$NOTES_FILE"
+
+  if [[ ! -s "$NOTES_FILE" ]] || [[ -z "$(tr -d '[:space:]' < "$NOTES_FILE")" ]]; then
+    echo "Release notes are empty, aborted" >&2
+    exit 1
+  fi
+}
+
+require_clean_worktree() {
+  if [[ -n "$(git -C "$ROOT" status --porcelain)" ]]; then
+    echo "Working tree is not clean. Commit or stash changes before releasing." >&2
+    exit 1
+  fi
+}
+
+require_pushed_head() {
+  local upstream local_sha remote_sha
+
+  if ! upstream="$(git -C "$ROOT" rev-parse --abbrev-ref --symbolic-full-name '@{u}' 2>/dev/null)"; then
+    echo "Current branch has no upstream. Push it before releasing." >&2
+    exit 1
+  fi
+
+  git -C "$ROOT" fetch origin >/dev/null
+  local_sha="$(git -C "$ROOT" rev-parse HEAD)"
+  remote_sha="$(git -C "$ROOT" rev-parse '@{u}')"
+
+  if [[ "$local_sha" != "$remote_sha" ]]; then
+    echo "Current commit is not pushed to $upstream" >&2
+    exit 1
+  fi
+}
+
+require_new_tag() {
+  local tag="$1"
+
+  if git -C "$ROOT" rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
+    echo "Tag already exists locally: $tag" >&2
+    exit 1
+  fi
+
+  if git -C "$ROOT" ls-remote --tags origin "$tag" | grep -q .; then
+    echo "Tag already exists on origin: $tag" >&2
+    exit 1
+  fi
+}
+
+require_gh() {
+  if ! command -v gh >/dev/null 2>&1; then
+    echo "gh not found. Install GitHub CLI and run gh auth login before releasing." >&2
+    exit 1
+  fi
+
+  if ! gh auth status >/dev/null 2>&1; then
+    echo "gh is not authenticated. Run gh auth login before releasing." >&2
+    exit 1
+  fi
+}
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --dry-run)
+      DRY_RUN=1
+      shift
+      ;;
+    -h|--help)
+      usage
+      exit 0
+      ;;
+    *)
+      echo "Unknown argument: $1" >&2
+      usage
+      exit 1
+      ;;
+  esac
+done
+
+if [[ "$APP" != "$ROOT/dist/iTermHere.app" ]]; then
+  echo "Unexpected app path, aborted: $APP" >&2
+  exit 1
+fi
+
+if [[ "$ZIP" != "$ROOT/dist/iTermHere.zip" ]]; then
+  echo "Unexpected zip path, aborted: $ZIP" >&2
+  exit 1
+fi
+
+if [[ ! -f "$VERSION_FILE" ]]; then
+  echo "VERSION file not found: $VERSION_FILE" >&2
+  exit 1
+fi
+
+VERSION="$(tr -d '[:space:]' < "$VERSION_FILE")"
+if ! is_valid_version "$VERSION"; then
+  echo "Invalid VERSION file format: $VERSION" >&2
+  exit 1
+fi
+
+TAG="v$VERSION"
+require_git_repo
+
+if [[ "$DRY_RUN" -eq 0 ]]; then
+  require_gh
+  require_clean_worktree
+  require_pushed_head
+  require_new_tag "$TAG"
+fi
+
+echo "Building iTermHere $VERSION"
+"$ROOT/build" --version "$VERSION"
+
+if [[ ! -d "$APP" || -L "$APP" ]]; then
+  echo "Exported app not found: $APP" >&2
+  exit 1
+fi
+
+APP_VERSION="$(plist_version "$APP/Contents/Info.plist")"
+if [[ "$APP_VERSION" != "$VERSION" ]]; then
+  echo "Built app version $APP_VERSION does not match VERSION $VERSION" >&2
+  exit 1
+fi
+
+mkdir -p "$DIST_DIR"
+rm -f -- "$ZIP"
+echo "Packaging $ZIP"
+ditto -c -k --keepParent "$APP" "$ZIP"
+
+if [[ ! -f "$ZIP" ]]; then
+  echo "Zip was not created: $ZIP" >&2
+  exit 1
+fi
+
+NOTES_FILE="$(mktemp "${TMPDIR:-/tmp}/iTermHere-release-notes.XXXXXX")"
+trap cleanup EXIT
+generate_notes > "$NOTES_FILE"
+edit_notes
+
+if [[ "$DRY_RUN" -eq 1 ]]; then
+  echo "Dry run complete"
+  echo "Version: $VERSION"
+  echo "App: $APP"
+  echo "Zip: $ZIP"
+  echo "Notes:"
+  cat "$NOTES_FILE"
+  exit 0
+fi
+
+FULL_SHA="$(git -C "$ROOT" rev-parse HEAD)"
+echo "Creating tag $TAG"
+git -C "$ROOT" tag -a "$TAG" -m "iTermHere $TAG" "$FULL_SHA"
+git -C "$ROOT" push origin "$TAG"
+
+echo "Creating GitHub Release $TAG"
+gh release create "$TAG" --title "iTermHere $TAG" --notes-file "$NOTES_FILE" --verify-tag "$ZIP"
+
+echo "Released: $TAG"
+echo "Zip: $ZIP"
